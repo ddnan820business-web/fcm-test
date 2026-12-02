@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCM Token</title>
+<style>
+  body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#faf9f5;color:#222}
+  main{text-align:center;max-width:520px;padding:24px}
+  button{font-size:18px;padding:14px 28px;border:0;border-radius:12px;background:#d97757;color:#fff;cursor:pointer}
+  button:disabled{opacity:.6}
+  textarea{width:100%;height:140px;margin-top:20px;direction:ltr;font-size:12px;display:none}
+  #status{margin-top:16px;min-height:24px}
+</style>
+</head>
+<body>
+<main>
+  <h2>اختبار إشعارات FCM</h2>
+  <button id="btn">تفعيل الإشعارات واستخراج التوكن</button>
+  <div id="status"></div>
+  <textarea id="token" readonly></textarea>
+  <button id="copy" style="display:none;margin-top:10px">نسخ التوكن</button>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+// ⚠️ ضع بيانات مشروعك (Firebase Console > Project settings > Your apps > Web)
+const firebaseConfig = {
+  apiKey: "AIzaSyCINi6pv2oZqYUetvlK7Op2eheVXJyBmLU",
+  authDomain: "my-test-3d558.firebaseapp.com",
+  projectId: "my-test-3d558",
+  storageBucket: "my-test-3d558.firebasestorage.app",
+  messagingSenderId: "934335364252",
+  appId: "1:934335364252:web:0bba94418323644e618159"
+};
+// Project settings > Cloud Messaging > Web Push certificates > Key pair
+const VAPID_KEY = "BAexDHHnTudBmz-Rynn8oaAOQaENjKgPWhAVP6v49FatEOzpUIqHyjVu0ohLyrZA3DyUozemQvJwvd6cd2kvHGQ";
+
+const $ = id => document.getElementById(id);
+const status = t => $("status").textContent = t;
+
+$("btn").onclick = async () => {
+  try {
+    $("btn").disabled = true;
+    if (!("serviceWorker" in navigator) || !("Notification" in window))
+      return status("هذا المتصفح لا يدعم الإشعارات (على iPhone أضف الموقع للشاشة الرئيسية أولاً)");
+
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return status("تم رفض الإذن ❌");
+
+    const app = initializeApp(firebaseConfig);
+    const messaging = getMessaging(app);
+    const reg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+    await navigator.serviceWorker.ready;
+
+    const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    $("token").value = token;
+    $("token").style.display = "block";
+    $("copy").style.display = "inline-block";
+    status("تم ✅ انسخ التوكن");
+
+    // عند فتح الصفحة والإشعار يصل (foreground)
+    onMessage(messaging, p => {
+      reg.showNotification(p.notification?.title ?? "", {
+        body: p.notification?.body, icon: "./icon.png"
+      });
+    });
+  } catch (e) {
+    console.error(e);
+    status("خطأ: " + e.message);
+  } finally {
+    $("btn").disabled = false;
+  }
+};
+
+$("copy").onclick = async () => {
+  await navigator.clipboard.writeText($("token").value);
+  status("تم النسخ 📋");
+};
+</script>
+</body>
+</html>
