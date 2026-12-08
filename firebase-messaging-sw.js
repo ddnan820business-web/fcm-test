@@ -11,5 +11,15 @@ firebase.initializeApp({
   appId: "1:934335364252:web:0bba94418323644e618159"
 });
 
+self.addEventListener("notificationclick", (event) => {
+    event.notification.close();
+    let url = "https://atyabaljasim.com/tracking";
+    try {
+        const d = event.notification.data || {};
+        const m = d.FCM_MSG || d;
+        url = m.fcmOptions?.link || m.fcm_options?.link || d.link || (m.data && m.data.link) || url;
+    } catch (e) { }
+    event.waitUntil(clients.openWindow(url));
+});
 // يكفي هذا السطر: الإشعارات التي تحوي notification تُعرض تلقائياً في الخلفية
 firebase.messaging();
